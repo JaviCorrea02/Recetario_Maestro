@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es"><meta charset="utf-8"><title>Pruebas de ingredientes</title>
+<body><pre id="salida">Ejecutando…</pre>
+<script type="module">
+import * as I from '../js/ingredientes.js';
+let bien = 0; const fallos = [];
+const igual = (que, a, b) => (JSON.stringify(a) === JSON.stringify(b) ? bien++ : fallos.push(`${que}\n   sale:   ${JSON.stringify(a)}\n   espero: ${JSON.stringify(b)}`));
+const lee = (t, ...e) => { const i = I.interpretar(t); igual(t, i && [i.nombre, i.cantidad, i.unidad, i.nota], e.length > 1 ? e : e[0]); };
+
+lee('200 g de harina', 'harina', 200, 'g', '');
+lee('200gr harina', 'harina', 200, 'g', '');
+lee('1,5 kg de patatas', 'patatas', 1500, 'g', '');
+lee('1 kilo y medio de patatas', 'patatas', 1500, 'g', '');
+lee('1.500 g de patatas', 'patatas', 1500, 'g', '');
+lee('1/2 l de leche', 'leche', 500, 'ml', '');
+lee('½ limón', 'limón', 0.5, '', '');
+lee('1 ½ tazas de arroz', 'arroz', 1.5, 'taza', '');
+lee('1 y 1/2 tazas de arroz', 'arroz', 1.5, 'taza', '');
+lee('1 1/2 tazas de arroz', 'arroz', 1.5, 'taza', '');
+lee('2 cebollas', 'cebollas', 2, '', '');
+lee('2-3 dientes de ajo', 'ajo', 3, 'diente', '');
+lee('2 o 3 tomates', 'tomates', 3, '', '');
+lee('media cebolla', 'cebolla', 0.5, '', '');
+lee('una pizca de sal', 'sal', 1, 'pizca', '');
+lee('Sal al gusto', 'Sal', null, '', 'al gusto');
+lee('sal, pimienta y aceite', 'sal, pimienta y aceite', null, '', '');
+lee('2 cebollas, picadas', 'cebollas', 2, '', 'picadas');
+lee('1 lata (400 g) de tomate', 'tomate', 1, 'lata', '400 g');
+lee('Harina: 200 g', 'Harina', 200, 'g', '');
+lee('Huevos 3', 'Huevos', 3, '', '');
+lee('- 3 cdas. de aceite de oliva', 'aceite de oliva', 3, 'cucharada', '');
+lee('• 1 ajo', 'ajo', 1, '', '');
+lee('un poco de perejil', 'perejil', null, '', '');
+lee('Aceite de oliva virgen extra', 'Aceite de oliva virgen extra', null, '', '');
+lee('6 huevos L', 'huevos L', 6, '', '');
+lee('   ', null);
+igual('título', I.interpretar('Para la salsa:'), { titulo: 'Para la salsa' });
+
+for (const [a, b] of [['Cebollas grandes', 'cebolla'], ['limones', 'Limón'], ['tomates', 'tomate'], ['nueces', 'nuez'], ['yogures', 'yogur'], ['Champiñones', 'champiñón'], ['huevos', 'huevo'], ['pimientos verdes', 'pimiento verde']]) igual(`${a} = ${b}`, I.clave(a), I.clave(b));
+igual('queso ≠ queso rallado', I.clave('queso') === I.clave('queso rallado'), false);
+igual('tomate ≠ tomate frito', I.clave('tomate') === I.clave('tomate frito'), false);
+
+const g = I.agrupar([{ texto: '200 g de harina\n2 cebollas\nsal', factor: 2 }, { texto: '0,7 kg harina\n1 cebolla\n1 taza de harina\nPara la salsa:\nsal' }]);
+igual('agrupa', g.map((x) => [x.nombre, I.formatoCantidades(x.cantidades)]), [['Harina', '1,1 kg + 1 taza'], ['Cebollas', '5'], ['Sal', '']]);
+
+for (const [c, u, t] of [[0.5, '', '½'], [1.5, 'taza', '1½ tazas'], [1, 'diente', '1 diente'], [1500, 'g', '1,5 kg'], [250, 'ml', '250 ml'], [1 / 3, 'taza', '⅓ taza'], [0.75, '', '¾'], [2.4, '', '2,4'], [3, '', '3'], [2.9999, '', '3'], [null, '', '']]) igual(`formato ${c} ${u}`, I.formatoCantidad(c, u), t);
+for (const t of ['500 g', '1½ tazas', '1 lata + 200 g', '2,4', '1,5 kg', '']) igual(`ida y vuelta «${t}»`, I.formatoCantidades(I.leerCantidades(t)), t);
+
+for (const [n, p] of [['caldo de pollo', 'Despensa'], ['Pechugas de pollo', 'Carne'], ['tomate frito', 'Despensa'], ['tomates', 'Frutas y verduras'], ['leche de coco', 'Despensa'], ['leche', 'Lácteos y huevos'], ['dientes de ajo', 'Frutas y verduras'], ['pan rallado', 'Panadería'], ['papel higiénico', 'Casa'], ['aceite de oliva', 'Despensa'], ['espaguetis', 'Despensa'], ['pimentón dulce', 'Especias y salsas'], ['pimiento rojo', 'Frutas y verduras'], ['judías verdes', 'Frutas y verduras'], ['judías blancas', 'Despensa'], ['nuez moscada', 'Especias y salsas'], ['nueces', 'Despensa'], ['yogures', 'Lácteos y huevos'], ['bolsas de basura', 'Casa'], ['ajo en polvo', 'Especias y salsas'], ['cosa rara', 'Otros'], ['lentejas pardinas', 'Despensa'], ['vino blanco', 'Bebidas'], ['calabacín', 'Frutas y verduras'], ['muslos de pollo', 'Carne'], ['queso parmesano', 'Lácteos y huevos'], ['pastel', 'Otros']]) igual(`pasillo ${n}`, I.adivinarPasillo(n), p);
+
+const r = I.separarReceta('Arroz con ajo\n\nTiempo: 25 min\nIngredientes para 4 personas:\n- 200 g de arroz\n- 2 dientes de ajo\n\nPreparación:\n1. Pica el ajo.\n2) Añade el arroz 5 minutos.');
+igual('separar', r, { nombre: 'Arroz con ajo', ingredientes: '200 g de arroz\n2 dientes de ajo', pasos: 'Pica el ajo.\nAñade el arroz 5 minutos.', raciones: 4, minutos: 25 });
+igual('separar sin encabezados', I.separarReceta('Tortilla\n3 huevos\n1 patata\nBate los huevos con cuidado y cuaja la tortilla en la sartén.').ingredientes, '3 huevos\n1 patata');
+
+const s = document.getElementById('salida');
+s.textContent = `${fallos.length ? 'FALLA' : 'OK'}: ${bien} bien, ${fallos.length} mal\n\n${fallos.join('\n')}`;
+</script></body></html>
