@@ -2,6 +2,7 @@ import * as almacen from '../almacen.js';
 import { h, icono, boton, botonIcono, hoja, aviso, contador, imagenReceta, COMIDAS, hoy, masDias, lunesDe, semanaDe, nombreDia, diaMes, plural } from '../ui.js';
 import { recetas, fotoDe, coincide } from './recetas.js';
 import { compraDelMenu } from './compra.js';
+import { preguntas } from './nevera.js';
 import { mayuscula } from '../ingredientes.js';
 
 const ORDEN = Object.keys(COMIDAS);
@@ -17,6 +18,7 @@ export function vistaMenu(raiz) {
   lunes ??= lunesDe(hoy());
   const titulo = h('p.suave');
   const dias = h('div.semana');
+  const dudas = h('div.dudas');
   const acciones = h('div.acciones');
   const botonHoy = boton('Hoy', () => { lunes = lunesDe(hoy()); pintar(); irAHoy(); });
   raiz.append(
@@ -24,10 +26,11 @@ export function vistaMenu(raiz) {
       h('div.fila', botonHoy,
         botonIcono('atras', 'Semana anterior', () => { lunes = masDias(lunes, -7); pintar(); }),
         botonIcono('adelante', 'Semana siguiente', () => { lunes = masDias(lunes, 7); pintar(); }))),
-    acciones, dias,
+    dudas, acciones, dias,
   );
 
   function pintar() {
+    dudas.replaceChildren(...preguntas());
     const fechas = semanaDe(lunes);
     const entradas = entradasDe(fechas);
     const { comidas } = almacen.ajustes();
@@ -37,7 +40,7 @@ export function vistaMenu(raiz) {
     acciones.replaceChildren(
       ...(entradas.some((e) => e.receta) ? [boton('Hacer la compra', () => compraDelMenu(entradas), { clase: 'principal', i: 'compra' })] : []),
       ...(!entradas.length && anterior.length ? [boton('Repetir la semana anterior', () => {
-        const ids = almacen.guardarVarios(anterior.map(({ id, enCompra, ...e }) => ({ ...e, tipo: 'menu', fecha: masDias(e.fecha, 7) })));
+        const ids = almacen.guardarVarios(anterior.map(({ id, enCompra, cocinado, ...e }) => ({ ...e, tipo: 'menu', fecha: masDias(e.fecha, 7) })));
         aviso('Semana copiada', 'Deshacer', () => almacen.borrar(...ids));
       }, { i: 'copiar' })] : []),
     );
@@ -55,7 +58,8 @@ export function vistaMenu(raiz) {
   }
   const irAHoy = () => dias.querySelector('.hoy')?.scrollIntoView({ block: 'center' });
   pintar();
-  if (matchMedia('(max-width: 899px)').matches && deHoyLejos()) requestAnimationFrame(irAHoy);
+  // Si hay algo que preguntar está arriba del todo: no se baja hasta hoy.
+  if (matchMedia('(max-width: 899px)').matches && deHoyLejos() && !dudas.childElementCount) requestAnimationFrame(irAHoy);
   return { pintar };
 }
 const deHoyLejos = () => lunes === lunesDe(hoy()) && masDias(lunes, 1) < hoy();
@@ -132,7 +136,7 @@ function editarPlato(id) {
       ],
       pie: [
         boton('Quitar', () => { const deshacer = almacen.borrar(id); cerrar(); aviso('Quitado del menú', 'Deshacer', deshacer); }, { clase: 'peligro', i: 'borrar' }),
-        boton('Guardar', () => { almacen.cambiar(id, { fecha: s.dia.value, comida: s.momento.value, raciones }); cerrar(); }, { clase: 'principal' }),
+        boton('Guardar', () => { almacen.cambiar(id, { fecha: s.dia.value, comida: s.momento.value, raciones, ...(s.dia.value !== e.fecha && { cocinado: null }) }); cerrar(); }, { clase: 'principal' }),
       ],
     };
   });

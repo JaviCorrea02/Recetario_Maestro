@@ -1,8 +1,9 @@
 """Pruebas en un Edge real. Necesita: pip install playwright
 
-    python pruebas/navegador.py [unidad|uso|nevera|sync|offline] [carpeta de capturas]
+    python pruebas/navegador.py [unidad|uso|nevera|preguntas|sync|offline] [carpeta de capturas]
 """
 import re, sys, time
+from datetime import datetime, timedelta
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 from servidor import arrancar
@@ -267,6 +268,43 @@ def nevera(nav):
     assert not p.errores, p.errores
 
 
+def preguntas(nav):
+    srv = arrancar(); p = abrir(nav, srv, MOVIL); base = datetime.now().replace(hour=12, minute=0)
+    def dia(n): p.clock.set_fixed_time(base + timedelta(days=n)); p.reload()
+    def planificar(plato):
+        ir(p, 'Menú'); p.locator('.dia.hoy').get_by_role('button', name=re.compile('Añadir a cena')).click(); p.locator('.opcion', has_text=plato).click()
+    def cantidad(producto, texto):
+        ir(p, 'Nevera'); expect(p.locator('.producto', has_text=producto)).to_contain_text(texto)
+    duda = p.locator('.duda'); h = p.locator('dialog'); dia(0)
+    p.get_by_role('button', name='Probar con ejemplos').click(); ir(p, 'Nevera')
+    c = p.get_by_label('Añadir a la nevera'); c.fill('500 g de lentejas, 1 calabacín'); c.press('Enter')
+    planificar('Lentejas'); planificar('Tortilla')
+    expect(duda).to_have_count(0)  # hoy todavía no se pregunta
+    dia(1); ir(p, 'Menú'); expect(duda).to_have_count(1)  # la tortilla no gasta nada de la nevera
+    expect(duda).to_contain_text('Ayer, cena'); foto(p, '60-duda-menu'); sin_desborde(p, 'duda menú')
+    ir(p, 'Nevera'); foto(p, '61-duda-nevera')
+    # Cerrar sin confirmar no cuenta como respuesta
+    duda.get_by_role('button', name='Sí').click(); expect(h).to_contain_text('quedarán 340 g')
+    h.get_by_role('button', name='Cerrar').click(); expect(duda).to_have_count(1); cantidad('Lentejas', '500 g')
+    duda.get_by_role('button', name='Sí').click(); h.get_by_role('button', name='Actualizar la nevera').click()
+    expect(duda).to_have_count(0); cantidad('Lentejas', '340 g')
+    p.get_by_role('button', name='Deshacer').click(); expect(duda).to_have_count(1); cantidad('Lentejas', '500 g')
+    duda.get_by_role('button', name='No').click(); expect(duda).to_have_count(0); cantidad('Lentejas', '500 g')
+    p.reload(); expect(p.locator('.producto')).to_have_count(2); expect(duda).to_have_count(0)
+    # La semana repetida vuelve a preguntar; lo cocinado desde la receta, no
+    dia(7); ir(p, 'Menú'); p.get_by_role('button', name='Repetir la semana anterior').click(); planificar('Pasta')
+    ir(p, 'Recetas'); p.locator('.tarjeta', has_text='Pasta').click(); p.get_by_role('button', name='Ya la he cocinado').click()
+    h.get_by_role('checkbox').uncheck(); h.get_by_role('button', name='Actualizar la nevera').click()
+    dia(8); ir(p, 'Nevera'); expect(duda).to_have_count(1); expect(duda).to_contain_text('Lentejas')
+    # Al volver a la app otro día sin recargarla también aparece, y lo muy antiguo ya no se pregunta
+    dia(30); ir(p, 'Nevera'); expect(p.locator('.producto')).to_have_count(2); expect(duda).to_have_count(0)
+    planificar('Lentejas'); ir(p, 'Nevera'); expect(duda).to_have_count(0)
+    p.clock.set_fixed_time(base + timedelta(days=31)); p.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    expect(duda).to_have_count(1)
+    p.set_viewport_size({'width': 320, 'height': 600}); sin_desborde(p, 'duda 320'); foto(p, '62-duda-320')
+    assert not p.errores, p.errores
+
+
 def offline(nav):
     # Con otro nombre de host se prueba el service worker tal como irá publicado.
     srv = arrancar(); o = f'http://recetario.prueba:{srv.server_port}'
@@ -285,7 +323,7 @@ def offline(nav):
 
 with sync_playwright() as pw:
     nav = pw.chromium.launch(channel='msedge')
-    for f in (unidad, uso, nevera, sync, offline):
+    for f in (unidad, uso, nevera, preguntas, sync, offline):
         if parte in ('todo', f.__name__):
             t = time.time(); f(nav); print(f'{f.__name__}: OK ({time.time() - t:.1f} s)')
     nav.close()

@@ -1,7 +1,7 @@
 // Guarda la aplicación en el dispositivo para que abra sin conexión.
 // IMPORTANTE: al cambiar cualquier archivo de la app, sube VERSION o los
 // dispositivos seguirán usando la copia anterior.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE = `recetario-${VERSION}`;
 const ARCHIVOS = [
   './', 'config.js', 'manifest.webmanifest', 'css/estilos.css', 'fuentes/bricolage-grotesque.woff2',

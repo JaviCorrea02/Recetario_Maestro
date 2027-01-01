@@ -1,6 +1,6 @@
 import * as almacen from './almacen.js';
 import * as sync from './sync.js';
-import { h, icono, aviso } from './ui.js';
+import { h, icono, aviso, hoy } from './ui.js';
 import { vistaLista, vistaReceta, vistaEditor } from './vistas/recetas.js';
 import { vistaMenu } from './vistas/menu.js';
 import { vistaCompra } from './vistas/compra.js';
@@ -63,6 +63,11 @@ almacen.alCambiar(() => {
 });
 sync.alCambiarEstado(marcarNav);
 window.addEventListener('hashchange', navegar);
+// La app puede quedarse abierta de un día para otro: al volver se repinta con la fecha de hoy.
+let dia = hoy();
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && dia !== hoy()) { dia = hoy(); actual.pintar?.(); }
+});
 window.addEventListener('error-guardado', () => aviso('No se ha podido guardar: el dispositivo no tiene espacio', null, null, 10000));
 navegar();
 marcarNav();

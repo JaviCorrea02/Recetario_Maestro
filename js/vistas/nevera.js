@@ -1,9 +1,10 @@
 import * as almacen from '../almacen.js';
 import { clave, agrupar, evaluar, mismoProducto, restar, formatoCantidades, leerCantidades, mayuscula, PASILLOS } from '../ingredientes.js';
 import { productos, pasilloDe, siempreEnCasa, leerEntrada, anadir, recordarPasillo } from '../productos.js';
-import { h, icono, boton, botonIcono, hoja, aviso, imagenReceta, plural } from '../ui.js';
+import { h, icono, boton, botonIcono, hoja, aviso, imagenReceta, plural, COMIDAS, hoy, masDias, nombreDia } from '../ui.js';
 import { recetas, fotoDe } from './recetas.js';
 import { anadirDeRecetas } from './compra.js';
+import { entradasDe } from './menu.js';
 
 let zona = 'tengo'; // en el móvil se ve una parte cada vez; en el ordenador, las dos
 
@@ -13,6 +14,7 @@ export function vistaNevera(raiz) {
   const sugeridos = h('div.chips.envuelve');
   const lista = h('div.pasillos-nevera');
   const ideas = h('div.ideas');
+  const dudas = h('div.dudas');
   const partes = h('div.nevera');
   const pestanas = [['tengo', 'Qué tengo'], ['hacer', 'Qué puedo hacer']].map(([id, texto]) => h('button', {
     type: 'button', onclick: () => { zona = id; marcar(); },
@@ -34,11 +36,12 @@ export function vistaNevera(raiz) {
       sugeridos, lista),
     h('section.parte-hacer', { 'aria-label': 'Qué puedo hacer' }, ideas),
   );
-  raiz.append(h('header.cabecera', h('div', h('h1', 'Nevera'), cuenta)), h('div.conmutador', pestanas), partes);
+  raiz.append(h('header.cabecera', h('div', h('h1', 'Nevera'), cuenta)), dudas, h('div.conmutador', pestanas), partes);
 
   function pintar() {
     const hay = productos('nevera');
     cuenta.textContent = hay.length ? `${plural(hay.length, 'producto', 'productos')} en la nevera y la despensa` : 'También lo de la despensa y el congelador';
+    dudas.replaceChildren(...preguntas());
     pintarSugeridos(hay);
     const grupos = PASILLOS.map((p) => [p, hay.filter((x) => (PASILLOS.includes(x.pasillo) ? x.pasillo : 'Otros') === p)]).filter(([, xs]) => xs.length);
     lista.replaceChildren(...(hay.length
@@ -148,8 +151,37 @@ export function gastoDe(receta, raciones) {
   return [...gastos.values()];
 }
 
-/** Tras cocinar: quita lo que se ha acabado y descuenta el resto. */
-export function cocinada(receta, raciones) {
+// ---- «¿Lo cocinaste?» para los platos del menú cuyo día ya ha pasado ----
+
+const DIAS_PREGUNTA = 7; // lo más antiguo ya no se pregunta
+
+/** Platos con receta de los últimos días que siguen sin respuesta, del más antiguo al más reciente. */
+const sinRespuesta = (hasta) => entradasDe(Array.from({ length: DIAS_PREGUNTA + 1 }, (_, i) => masDias(hoy(), -i)))
+  .filter((e) => e.receta && !e.cocinado && e.fecha <= hasta);
+
+/** Una pregunta por plato pasado, solo si su receta gasta algo que haya en la nevera. */
+export function preguntas() {
+  const ayer = masDias(hoy(), -1);
+  return sinRespuesta(ayer)
+    .map((e) => ({ e, receta: almacen.obtener(e.receta) }))
+    .filter(({ e, receta }) => receta && gastoDe(receta, e.raciones).length)
+    .slice(0, 3)
+    .map(({ e, receta }) => h('section.duda',
+      h('p', h('b', `¿Cocinaste «${receta.nombre}»?`), h('small', `${e.fecha === ayer ? 'Ayer' : mayuscula(nombreDia(e.fecha))}, ${COMIDAS[e.comida].toLowerCase()}`)),
+      h('div.fila',
+        boton('No', () => {
+          almacen.cambiar(e.id, { cocinado: 'no' });
+          aviso('La nevera se queda como está', 'Deshacer', () => almacen.cambiar(e.id, { cocinado: null }));
+        }, { clase: 'pequeno', 'aria-label': `No cociné ${receta.nombre}` }),
+        boton('Sí', () => cocinada(receta, e.raciones, e.id), { clase: 'pequeno principal', 'aria-label': `Sí, cociné ${receta.nombre}` }))));
+}
+
+/**
+ * Tras cocinar: quita lo que se ha acabado y descuenta el resto.
+ * Da por respondido el plato del menú `entrada` o, si se cocina desde la receta, el último
+ * de esa receta sin responder, para no preguntar después por lo mismo.
+ */
+export function cocinada(receta, raciones, entrada = sinRespuesta(hoy()).filter((e) => e.receta === receta.id).at(-1)?.id) {
   const gastos = gastoDe(receta, raciones);
   hoja('¿Qué se ha acabado?', (cerrar) => {
     const acabados = new Set(gastos.filter((g) => g.queda?.length === 0).map((g) => g.p.id));
@@ -165,8 +197,12 @@ export function cocinada(receta, raciones) {
         const previos = gastos.map(({ p }) => ({ ...p, tipo: 'nevera' }));
         almacen.borrar(...acabados);
         almacen.guardarVarios(gastos.filter(({ p, queda }) => !acabados.has(p.id) && queda?.length).map(({ p, queda }) => ({ ...p, cantidades: queda, tipo: 'nevera' })));
+        if (entrada) almacen.cambiar(entrada, { cocinado: 'si' });
         cerrar();
-        aviso('Nevera actualizada', 'Deshacer', () => almacen.guardarVarios(previos));
+        aviso('Nevera actualizada', 'Deshacer', () => {
+          almacen.guardarVarios(previos);
+          if (entrada) almacen.cambiar(entrada, { cocinado: null });
+        });
       }, { clase: 'principal' }),
     };
   });

@@ -218,6 +218,11 @@ input:focus-visible + .marca { outline: 3px solid var(--limon); outline-offset: 
 .repaso { margin-top: .25rem; }
 
 /* Nevera */
+.dudas { display: grid; gap: .5rem; margin-bottom: 1rem; max-width: 44rem; }
+.dudas:empty { display: none; }
+.duda { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .7rem .9rem; border-radius: var(--radio); background: var(--papel); border: 1px solid var(--linea); box-shadow: inset 4px 0 0 var(--limon); }
+.duda p { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.duda .fila { flex: none; flex-wrap: nowrap; }
 .conmutador { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; margin-bottom: 1rem; padding: 3px; border-radius: var(--radio); background: var(--azul-claro); }
 .conmutador button { min-height: 2.5rem; border: 0; border-radius: 8px; background: none; font-weight: 550; }
 .conmutador button[aria-pressed=true] { background: var(--azul); color: var(--sobre-azul); }

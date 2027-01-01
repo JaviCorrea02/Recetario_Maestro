@@ -4,7 +4,7 @@ Recetas, menú de la semana y lista de la compra, en el móvil y en el ordenador
 
 - **Recetas**: escríbelas o pega el texto entero de una web o un mensaje. Las cantidades se recalculan al cambiar las raciones. Se busca por nombre o por ingrediente.
 - **Menú**: planifica cada día con tus recetas o con texto libre («restos», «cena fuera») y repite la semana anterior.
-- **Nevera**: apunta lo que tienes y mira qué recetas puedes hacer, qué te falta para cada una y cuáles aprovechan lo que hay que gastar pronto.
+- **Nevera**: apunta lo que tienes y mira qué recetas puedes hacer, qué te falta para cada una y cuáles aprovechan lo que hay que gastar pronto. Cuando pasa un plato del menú te pregunta si lo cocinaste, para descontar lo gastado.
 - **Compra**: añade de golpe los ingredientes del menú, sumados y ordenados por pasillo, sin lo que siempre tienes en casa. También puedes escribir «2 l de leche, pan».
 
 ## Probarla en el ordenador
