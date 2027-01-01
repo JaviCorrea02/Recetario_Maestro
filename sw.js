@@ -1,13 +1,13 @@
 // Guarda la aplicación en el dispositivo para que abra sin conexión.
 // IMPORTANTE: al cambiar cualquier archivo de la app, sube VERSION o los
 // dispositivos seguirán usando la copia anterior.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = `recetario-${VERSION}`;
 const ARCHIVOS = [
   './', 'config.js', 'manifest.webmanifest', 'css/estilos.css', 'fuentes/bricolage-grotesque.woff2',
   'iconos/icono.svg', 'iconos/icono-192.png',
-  'js/app.js', 'js/almacen.js', 'js/sync.js', 'js/ui.js', 'js/ingredientes.js', 'js/ejemplos.js',
-  'js/vistas/recetas.js', 'js/vistas/menu.js', 'js/vistas/compra.js', 'js/vistas/ajustes.js',
+  'js/app.js', 'js/almacen.js', 'js/sync.js', 'js/ui.js', 'js/ingredientes.js', 'js/ejemplos.js', 'js/productos.js',
+  'js/vistas/recetas.js', 'js/vistas/menu.js', 'js/vistas/compra.js', 'js/vistas/nevera.js', 'js/vistas/ajustes.js',
 ];
 const LOCAL = ['localhost', '127.0.0.1'].includes(self.location.hostname);
 

@@ -305,3 +305,45 @@ export function adivinarPasillo(nombre) {
   }
   return 'Otros';
 }
+
+// ---- Nevera ----
+
+// Empiezan igual y van en el mismo pasillo, pero no sirve uno por otro.
+const DISTINTOS = new Set(['pan rallado']);
+
+/**
+ * ¿Sirve uno por otro? «pollo» vale para «muslos de pollo» y «queso» para «queso parmesano»,
+ * pero «tomate» no vale para «tomate frito» ni «leche» para «leche de coco» (otro pasillo).
+ */
+export function mismoProducto(a, b) {
+  const ka = clave(a), kb = clave(b);
+  if (ka === kb) return true;
+  const [corto, largo] = ka.length < kb.length ? [ka, kb] : [kb, ka];
+  if (DISTINTOS.has(largo)) return false;
+  if (!`${largo} `.startsWith(`${corto} `) && !largo.endsWith(` de ${corto}`)) return false;
+  return adivinarPasillo(a) === adivinarPasillo(b);
+}
+
+/**
+ * Compara una receta con lo que hay. `nevera` es [{ nombre, pronto }], `enCasa` una lista de nombres
+ * que se dan por hechos (sal, aceite…) y no cuentan ni a favor ni en contra.
+ * Devuelve { usa: [producto de la nevera], falta: [nombre] }.
+ */
+export function evaluar(texto, nevera, enCasa) {
+  const usa = new Set(), falta = [];
+  for (const i of agrupar([{ texto: sinOpcionales(texto) }])) {
+    const tengo = nevera.find((p) => clave(p.nombre) === i.clave) || nevera.find((p) => mismoProducto(p.nombre, i.nombre));
+    if (tengo) usa.add(tengo);
+    else if (!enCasa.some((n) => mismoProducto(n, i.nombre))) falta.push(i.nombre);
+  }
+  return { usa: [...usa], falta };
+}
+const sinOpcionales = (texto) => (texto || '').split('\n').filter((l) => !/\bopcional\b/i.test(l)).join('\n');
+
+/** Lo que queda tras gastar: null si no se puede saber (unidades distintas o sin cantidad). */
+export function restar(tengo, gasto) {
+  if (!tengo?.length || !gasto?.length) return null;
+  if (!gasto.every((g) => tengo.some((t) => t.unidad === g.unidad))) return null;
+  return tengo.map((t) => ({ ...t, cantidad: t.cantidad - (gasto.find((g) => g.unidad === t.unidad)?.cantidad || 0) }))
+    .filter((t) => t.cantidad > 0.01);
+}

@@ -1,6 +1,6 @@
 """Pruebas en un Edge real. Necesita: pip install playwright
 
-    python pruebas/navegador.py [unidad|uso|sync|offline] [carpeta de capturas]
+    python pruebas/navegador.py [unidad|uso|nevera|sync|offline] [carpeta de capturas]
 """
 import re, sys, time
 from pathlib import Path
@@ -16,9 +16,10 @@ expect.set_options(timeout=6000)
 
 def abrir(nav, srv, opciones, con_sync=False, **extra):
     c = nav.new_context(**{**opciones, **extra}, service_workers=extra.get('service_workers', 'block'))
-    if con_sync:
-        cfg = f"export const SUPABASE_URL='http://127.0.0.1:{srv.server_port}';export const SUPABASE_CLAVE='clave-de-prueba';"
-        c.route('**/config.js', lambda r: r.fulfill(body=cfg, content_type='text/javascript'))
+    # Nunca se usa el proyecto real de config.js.
+    url, clave = (f'http://127.0.0.1:{srv.server_port}', 'clave-de-prueba') if con_sync else ('', '')
+    cfg = f"export const SUPABASE_URL='{url}';export const SUPABASE_CLAVE='{clave}';"
+    c.route('**/config.js', lambda r: r.fulfill(body=cfg, content_type='text/javascript'))
     p = c.new_page()
     p.errores = []
     p.on('pageerror', lambda e: p.errores.append(str(e)))
@@ -214,6 +215,58 @@ def sync(nav):
     for x in (a, b, c): assert not x.errores, x.errores
 
 
+def nevera(nav):
+    srv = arrancar(); p = abrir(nav, srv, MOVIL)
+    ir(p, 'Nevera'); expect(p.get_by_text('Apunta lo que tengas')).to_be_visible()
+    ir(p, 'Recetas'); p.get_by_role('button', name='Probar con ejemplos').click(); ir(p, 'Nevera'); foto(p, '50-nevera-vacia')
+    # Tocar una sugerencia la apunta y deja de sugerirse
+    p.get_by_role('button', name='Tengo Cebolla').click(); expect(p.locator('.producto', has_text='Cebolla')).to_have_count(1)
+    expect(p.get_by_role('button', name='Tengo Cebolla')).to_have_count(0)
+    campo = p.get_by_label('Añadir a la nevera'); campo.fill('500 g de espaguetis, 1 calabacín, ajos, limón, 8 huevos, 1 kg patatas'); campo.press('Enter')
+    expect(p.locator('.producto')).to_have_count(7)
+    p.get_by_role('button', name='Gastar pronto: Calabacín').click(); foto(p, '51-nevera'); sin_desborde(p, 'nevera')
+    p.get_by_role('button', name='Qué puedo hacer').click()
+    todo = p.locator('.ideas section', has_text='Lo tienes todo'); poco = p.locator('.ideas section', has_text='Te falta poco')
+    expect(todo.locator('.idea')).to_have_count(1); expect(todo).to_contain_text('Tortilla')
+    expect(poco).to_contain_text('Falta: queso parmesano'); expect(poco).to_contain_text('Aprovecha: calabacín')
+    foto(p, '52-ideas'); sin_desborde(p, 'ideas')
+    # Comprar solo lo que falta
+    p.get_by_role('button', name=re.compile('Comprar lo que falta para Pasta')).click(); h = p.locator('dialog')
+    expect(h.locator('li', has_text='Espaguetis')).to_contain_text('tienes 500 g'); foto(p, '53-falta')
+    h.get_by_role('button', name='Añadir 1 producto').click()
+    ir(p, 'Compra'); expect(p.locator('.producto')).to_have_count(1)
+    c = p.get_by_label('Añadir a la lista'); c.fill('lejía'); c.press('Enter')
+    for x in ('parmesano', 'Lejía'): p.locator('.producto', has_text=x).locator('label').click()
+    foto(p, '54-carro'); sin_desborde(p, 'carro')
+    p.get_by_role('button', name='Pasar a la nevera').click(); expect(p.locator('.producto')).to_have_count(0)
+    p.get_by_role('button', name='Deshacer').click(); expect(p.locator('.comprados .producto')).to_have_count(2)
+    p.get_by_role('button', name='Pasar a la nevera').click()
+    ir(p, 'Nevera'); expect(todo.locator('.idea')).to_have_count(2)
+    expect(todo.locator('.idea').first).to_contain_text('Pasta')  # primero lo que hay que gastar
+    # Cocinar descuenta: 200 de 500 g; el calabacín (1 de 1) se acaba
+    todo.locator('.idea', has_text='Pasta').locator('a').click(); p.get_by_role('button', name='Ya la he cocinado').click()
+    expect(h.locator('li', has_text='Calabacín').get_by_role('checkbox')).to_be_checked()
+    expect(h.locator('li', has_text='Espaguetis')).to_contain_text('quedarán 300 g'); foto(p, '55-cocinada')
+    h.get_by_role('button', name='Actualizar la nevera').click()
+    ir(p, 'Nevera'); p.get_by_role('button', name='Qué tengo').click()
+    expect(p.locator('.producto', has_text='Espaguetis')).to_contain_text('300 g'); expect(p.locator('.producto', has_text='Calabacín')).to_have_count(0)
+    expect(p.locator('.producto', has_text='Lejía')).to_have_count(0)
+    p.get_by_role('button', name='Deshacer').click(); expect(p.locator('.producto', has_text='Calabacín')).to_have_count(1)
+    # Se acabó, comprar
+    p.get_by_role('button', name='Editar Huevos').click(); h.get_by_role('button', name='Se acabó, comprar').click()
+    expect(p.locator('.producto', has_text='Huevos')).to_have_count(0); ir(p, 'Compra'); expect(p.locator('.producto', has_text='Huevos')).to_have_count(1)
+    # La copia de seguridad la incluye; ordenador, oscuro y pantalla pequeña
+    ir(p, 'Ajustes')
+    with p.expect_download() as d: p.get_by_role('button', name='Descargar copia').click()
+    for n, op, ex in (('56-pc', PC, {}), ('57-oscuro', MOVIL, {'color_scheme': 'dark'}), ('58-320', {**MOVIL, 'viewport': {'width': 320, 'height': 600}}, {})):
+        q = abrir(nav, srv, op, **ex); ir(q, 'Ajustes'); q.locator('#copia').set_input_files(str(d.value.path()))
+        q.get_by_role('button', name='Restaurar', exact=True).click(); ir(q, 'Nevera'); expect(q.locator('.producto')).to_have_count(7)
+        if op is PC:
+            expect(q.locator('.parte-tengo')).to_be_visible(); expect(q.locator('.ideas')).to_be_visible()
+        foto(q, n); sin_desborde(q, n); assert not q.errores, q.errores
+    assert not p.errores, p.errores
+
+
 def offline(nav):
     # Con otro nombre de host se prueba el service worker tal como irá publicado.
     srv = arrancar(); o = f'http://recetario.prueba:{srv.server_port}'
@@ -232,7 +285,7 @@ def offline(nav):
 
 with sync_playwright() as pw:
     nav = pw.chromium.launch(channel='msedge')
-    for f in (unidad, uso, sync, offline):
+    for f in (unidad, uso, nevera, sync, offline):
         if parte in ('todo', f.__name__):
             t = time.time(); f(nav); print(f'{f.__name__}: OK ({time.time() - t:.1f} s)')
     nav.close()

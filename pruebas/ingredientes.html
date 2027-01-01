@@ -52,6 +52,17 @@ const r = I.separarReceta('Arroz con ajo\n\nTiempo: 25 min\nIngredientes para 4 
 igual('separar', r, { nombre: 'Arroz con ajo', ingredientes: '200 g de arroz\n2 dientes de ajo', pasos: 'Pica el ajo.\nAñade el arroz 5 minutos.', raciones: 4, minutos: 25 });
 igual('separar sin encabezados', I.separarReceta('Tortilla\n3 huevos\n1 patata\nBate los huevos con cuidado y cuaja la tortilla en la sartén.').ingredientes, '3 huevos\n1 patata');
 
+for (const [a, b, si] of [['pollo', 'muslos de pollo', true], ['queso', 'queso parmesano', true], ['cebollas', 'cebolla', true], ['aceite', 'aceite de oliva virgen extra', true], ['pimiento', 'pimiento verde', true],
+  ['tomate', 'tomate frito', false], ['leche', 'leche de coco', false], ['pollo', 'caldo de pollo', false], ['pan', 'pan rallado', false], ['sal', 'salmón', false], ['ajo', 'ajo en polvo', false], ['pimiento rojo', 'pimiento verde', false]]) {
+  igual(`¿${a} = ${b}?`, [I.mismoProducto(a, b), I.mismoProducto(b, a)], [si, si]);
+}
+const ev = I.evaluar('4 muslos de pollo\n1 limón\nsal\nAceite de oliva\nperejil (opcional)\nPara la salsa:\n200 g de tomate frito', [{ nombre: 'Pollo' }, { nombre: 'Tomates' }], ['sal', 'aceite']);
+igual('evaluar', [ev.usa.map((p) => p.nombre), ev.falta], [['Pollo'], ['Limón', 'Tomate frito']]);
+const c = (cantidad, unidad = '') => ({ cantidad, unidad });
+igual('restar', I.restar([c(500, 'g')], [c(200, 'g')]), [c(300, 'g')]);
+igual('restar todo', I.restar([c(2)], [c(3)]), []);
+igual('restar sin saber', [I.restar([], [c(1)]), I.restar([c(1)], []), I.restar([c(500, 'g')], [c(2)])], [null, null, null]);
+
 const s = document.getElementById('salida');
 s.textContent = `${fallos.length ? 'FALLA' : 'OK'}: ${bien} bien, ${fallos.length} mal\n\n${fallos.join('\n')}`;
 </script></body></html>

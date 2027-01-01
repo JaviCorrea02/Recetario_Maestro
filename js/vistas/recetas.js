@@ -3,6 +3,7 @@ import { interpretar, interpretarTodo, formatoCantidad, separarReceta, limpiarPa
 import { h, icono, boton, botonIcono, hoja, aviso, contador, imagenReceta, reducirFoto, plural, hoy } from '../ui.js';
 import { planificar } from './menu.js';
 import { anadirDeRecetas } from './compra.js';
+import { cocinada, gastoDe } from './nevera.js';
 import { EJEMPLOS } from '../ejemplos.js';
 
 const porNombre = (a, b) => a.nombre.localeCompare(b.nombre, 'es');
@@ -130,7 +131,8 @@ export function vistaReceta(raiz, id) {
         h('p.meta', r.minutos ? h('span', icono('reloj'), `${r.minutos} min`) : null, (r.etiquetas || []).join(', '))),
       h('div.acciones',
         boton('Planificar', () => planificar({ fecha: hoy(), receta: r, raciones }), { clase: 'principal', i: 'menu' }),
-        boton('Añadir a la compra', () => anadirDeRecetas([{ receta: r, raciones }]), { i: 'compra' })),
+        boton('Añadir a la compra', () => anadirDeRecetas([{ receta: r, raciones }]), { i: 'compra' }),
+        gastoDe(r, raciones).length ? boton('Ya la he cocinado', () => cocinada(r, raciones), { i: 'nevera' }) : null),
       h('section.bloque-ingredientes',
         h('div.fila.separada', h('h2', 'Ingredientes'),
           h('div.fila.raciones', h('span.suave', 'Raciones'), contador(raciones, (v) => { raciones = v; pintarIngredientes(); }))),

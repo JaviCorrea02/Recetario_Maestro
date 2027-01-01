@@ -151,7 +151,7 @@ export function exportar() {
   };
 }
 
-const TIPOS = ['receta', 'foto', 'menu', 'compra', 'pasillo', 'ajustes'];
+const TIPOS = ['receta', 'foto', 'menu', 'compra', 'nevera', 'pasillo', 'ajustes'];
 export function leerCopia(json) {
   const c = JSON.parse(json);
   if (c?.app !== 'recetario-maestro' || !Array.isArray(c.registros)) throw new Error('No es una copia de Recetario Maestro');

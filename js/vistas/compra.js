@@ -1,30 +1,10 @@
 import * as almacen from '../almacen.js';
-import { interpretar, clave, sumar, agrupar, adivinarPasillo, formatoCantidades, leerCantidades, mayuscula, PASILLOS } from '../ingredientes.js';
+import { mismoProducto, agrupar, formatoCantidades, leerCantidades, mayuscula, PASILLOS } from '../ingredientes.js';
+import { productos, pasilloDe, siempreEnCasa, leerEntrada, anadir, recordarPasillo } from '../productos.js';
 import { h, icono, boton, botonIcono, hoja, aviso, COMIDAS, hoy, masDias, lunesDe, semanaDe, nombreDia, plural } from '../ui.js';
 import { entradasDe } from './menu.js';
 
-const productos = () => almacen.todos('compra').sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-const pasilloDe = (nombre) => almacen.obtener(`pasillo:${clave(nombre)}`)?.pasillo || adivinarPasillo(nombre);
-
-/** Añade productos sumando con lo que ya hay sin comprar. Devuelve cómo deshacerlo. */
-function anadir(nuevos) {
-  const porClave = new Map(productos().filter((p) => !p.comprado).map((p) => [clave(p.nombre), p]));
-  const guardar = new Map(), previos = [], creados = [];
-  for (const n of nuevos) {
-    const k = clave(n.nombre);
-    let p = porClave.get(k);
-    if (p && !guardar.has(p.id)) previos.push({ ...p, tipo: 'compra' });
-    if (!p) {
-      p = { id: almacen.nuevoId(), nombre: mayuscula(n.nombre), cantidades: [], pasillo: pasilloDe(n.nombre), comprado: false };
-      creados.push(p.id);
-    }
-    p = { ...p, cantidades: n.cantidades.reduce((cs, c) => sumar(cs, c.cantidad, c.unidad), p.cantidades || []) };
-    porClave.set(k, p);
-    guardar.set(p.id, { ...p, tipo: 'compra' });
-  }
-  almacen.guardarVarios([...guardar.values()]);
-  return () => { almacen.borrar(...creados); almacen.guardarVarios(previos); };
-}
+const enLista = () => productos('compra');
 
 export function vistaCompra(raiz) {
   const cuenta = h('p.suave');
@@ -38,9 +18,8 @@ export function vistaCompra(raiz) {
       onsubmit: (e) => {
         e.preventDefault();
         // Se pueden escribir varias cosas separadas por comas: «pan, leche, 1,5 kg de patatas»
-        const nuevos = entrada.value.split(/\n|,(?!\d)/).map(interpretar).filter((i) => i?.nombre)
-          .map((i) => ({ nombre: i.nombre, cantidades: sumar([], i.cantidad, i.unidad) }));
-        if (nuevos.length) anadir(nuevos);
+        const nuevos = leerEntrada(entrada.value);
+        if (nuevos.length) anadir('compra', nuevos);
         entrada.value = '';
         entrada.focus();
       },
@@ -49,7 +28,7 @@ export function vistaCompra(raiz) {
   );
 
   function pintar() {
-    const todos = productos();
+    const todos = enLista();
     const faltan = todos.filter((p) => !p.comprado);
     const comprados = todos.filter((p) => p.comprado);
     cuenta.textContent = !todos.length ? '' : faltan.length ? `${faltan.length === 1 ? 'Falta' : 'Faltan'} ${plural(faltan.length, 'producto', 'productos')}` : 'Lo tienes todo';
@@ -63,16 +42,21 @@ export function vistaCompra(raiz) {
       ...grupos.map(([pasillo, ps]) => h('section.pasillo', h('h2', pasillo), h('ul', ps.map(fila)))),
       ...(comprados.length ? [h('section.pasillo.comprados',
         h('div.fila.separada', h('h2', `En el carro (${comprados.length})`),
+          h('div.fila', boton('Pasar a la nevera', () => {
+            const d1 = anadir('nevera', comprados.filter((p) => p.pasillo !== 'Casa').map(({ nombre, cantidades, pasillo }) => ({ nombre, cantidades, pasillo })));
+            const d2 = almacen.borrar(...comprados.map((p) => p.id));
+            aviso('Compra guardada en la nevera', 'Deshacer', () => { d1(); d2(); }, 8000);
+          }, { clase: 'pequeno', i: 'nevera' }),
           boton('Vaciar', () => {
             const deshacer = almacen.borrar(...comprados.map((p) => p.id));
             aviso(`${plural(comprados.length, 'producto quitado', 'productos quitados')} de la lista`, 'Deshacer', deshacer, 8000);
-          }, { clase: 'pequeno' })),
+          }, { clase: 'pequeno' }))),
         h('ul', comprados.map(fila)))] : []),
     );
   }
 
   async function compartir() {
-    const faltan = productos().filter((p) => !p.comprado);
+    const faltan = enLista().filter((p) => !p.comprado);
     if (!faltan.length) { aviso('No hay nada pendiente que compartir'); return; }
     const texto = PASILLOS.map((x) => [x, faltan.filter((p) => p.pasillo === x)]).filter(([, ps]) => ps.length)
       .map(([x, ps]) => `${x}\n${ps.map((p) => `- ${p.nombre}${p.cantidades?.length ? `: ${formatoCantidades(p.cantidades)}` : ''}`).join('\n')}`).join('\n\n');
@@ -109,7 +93,7 @@ function editar(p) {
         boton('Guardar', () => {
           const n = nombre.value.trim() || p.nombre;
           almacen.cambiar(p.id, { nombre: n, cantidades: leerCantidades(cantidad.value), pasillo: pasillo.value });
-          if (pasillo.value !== pasilloDe(n)) almacen.guardar('pasillo', { id: `pasillo:${clave(n)}`, pasillo: pasillo.value });
+          recordarPasillo(n, pasillo.value);
           cerrar();
         }, { clase: 'principal' }),
       ],
@@ -120,18 +104,24 @@ function editar(p) {
 /** Repasa los ingredientes de unas recetas antes de pasarlos a la lista. */
 function repasar({ titulo, fuentes, cabecera, alAnadir }) {
   hoja(titulo, (cerrar) => {
-    const enCasa = new Set(almacen.ajustes().enCasa.split('\n').filter((x) => x.trim()).map(clave));
+    const fijos = siempreEnCasa(), nevera = productos('nevera');
+    // Texto de por qué sale desmarcado, o null si hay que comprarlo.
+    const loTengo = ({ nombre }) => {
+      const p = nevera.find((x) => mismoProducto(x.nombre, nombre));
+      if (p) return p.cantidades?.length ? `tienes ${formatoCantidades(p.cantidades)}` : 'en la nevera';
+      return fijos.some((n) => mismoProducto(n, nombre)) ? 'sueles tener' : null;
+    };
     const elegidos = new Map(); // clave -> sí/no, solo lo que se ha tocado a mano
     const lista = h('ul.repaso');
     const accion = boton('', () => {
       const ps = marcados();
-      const deshacerLista = ps.length ? anadir(ps) : () => {};
+      const deshacerLista = ps.length ? anadir('compra', ps) : () => {};
       const deshacerOrigen = alAnadir?.() || (() => {});
       cerrar();
       aviso(ps.length ? `${plural(ps.length, 'producto añadido', 'productos añadidos')} a la compra` : 'Marcado como comprado', 'Deshacer', () => { deshacerLista(); deshacerOrigen(); });
     }, { clase: 'principal' });
     const actuales = () => agrupar(fuentes());
-    const marcado = (i) => elegidos.get(i.clave) ?? !enCasa.has(i.clave);
+    const marcado = (i) => elegidos.get(i.clave) ?? !loTengo(i);
     const marcados = () => actuales().filter(marcado);
     const pintarBoton = () => {
       const n = marcados().length;
@@ -139,16 +129,16 @@ function repasar({ titulo, fuentes, cabecera, alAnadir }) {
       accion.disabled = !n;
     };
     function pintar() {
-      const is = actuales().sort((a, b) => enCasa.has(a.clave) - enCasa.has(b.clave) || PASILLOS.indexOf(pasilloDe(a.nombre)) - PASILLOS.indexOf(pasilloDe(b.nombre)));
+      const is = actuales().sort((a, b) => !!loTengo(a) - !!loTengo(b) || PASILLOS.indexOf(pasilloDe(a.nombre)) - PASILLOS.indexOf(pasilloDe(b.nombre)));
       lista.replaceChildren(...is.map((i) => h('li.producto', h('label',
         h('input', { type: 'checkbox', checked: marcado(i), onchange: (e) => { elegidos.set(i.clave, e.target.checked); pintarBoton(); } }),
-        h('span.marca', icono('hecho')), h('span.producto-nombre', i.nombre, enCasa.has(i.clave) ? h('small', ' sueles tener') : null), h('span.cantidad', formatoCantidades(i.cantidades))))));
+        h('span.marca', icono('hecho')), h('span.producto-nombre', i.nombre, loTengo(i) ? h('small', ` ${loTengo(i)}`) : null), h('span.cantidad', formatoCantidades(i.cantidades))))));
       if (!is.length) lista.replaceChildren(h('li.suave', 'No hay ingredientes que añadir.'));
       pintarBoton();
     }
     const arriba = cabecera?.(pintar);
     pintar();
-    return { cuerpo: [arriba, h('p.suave', 'Desmarca lo que ya tengas en casa.'), lista], pie: accion };
+    return { cuerpo: [arriba, h('p.suave', 'Lo que ya tienes sale desmarcado. Revísalo por si no te llega.'), lista], pie: accion };
   }, { clase: 'alta' });
 }
 

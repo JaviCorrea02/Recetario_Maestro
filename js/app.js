@@ -4,6 +4,7 @@ import { h, icono, aviso } from './ui.js';
 import { vistaLista, vistaReceta, vistaEditor } from './vistas/recetas.js';
 import { vistaMenu } from './vistas/menu.js';
 import { vistaCompra } from './vistas/compra.js';
+import { vistaNevera } from './vistas/nevera.js';
 import { vistaAjustes } from './vistas/ajustes.js';
 
 const RUTAS = {
@@ -13,9 +14,10 @@ const RUTAS = {
   editar: { vista: vistaEditor, pestana: 'recetas', titulo: 'Editar receta' },
   menu: { vista: vistaMenu, pestana: 'menu', titulo: 'Menú' },
   compra: { vista: vistaCompra, pestana: 'compra', titulo: 'Compra' },
+  nevera: { vista: vistaNevera, pestana: 'nevera', titulo: 'Nevera' },
   ajustes: { vista: vistaAjustes, pestana: 'ajustes', titulo: 'Ajustes' },
 };
-const PESTANAS = [['recetas', 'Recetas'], ['menu', 'Menú'], ['compra', 'Compra'], ['ajustes', 'Ajustes']];
+const PESTANAS = [['recetas', 'Recetas'], ['menu', 'Menú'], ['compra', 'Compra'], ['nevera', 'Nevera'], ['ajustes', 'Ajustes']];
 
 const contenido = document.getElementById('contenido');
 const nav = document.getElementById('nav');
@@ -41,11 +43,12 @@ function navegar() {
   for (const a of enlaces) a.dataset.id === ruta.pestana ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
 }
 
+const enlace = (id) => enlaces.find((a) => a.dataset.id === id);
 function marcarNav() {
   const n = almacen.todos('compra').filter((p) => !p.comprado).length;
-  enlaces[2].querySelector('.globo')?.remove();
-  if (n) enlaces[2].firstChild.append(h('span.globo', { 'aria-label': `${n} pendientes` }, String(n)));
-  enlaces[3].classList.toggle('atencion', ['error', 'sin-sesion'].includes(sync.verEstado().fase));
+  enlace('compra').querySelector('.globo')?.remove();
+  if (n) enlace('compra').firstChild.append(h('span.globo', { 'aria-label': `${n} pendientes` }, String(n)));
+  enlace('ajustes').classList.toggle('atencion', ['error', 'sin-sesion'].includes(sync.verEstado().fase));
 }
 
 const guardado = await almacen.abrir();

@@ -23,6 +23,7 @@ const TRAZOS = {
   recetas: 'M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5z',
   menu: 'M4 6h16v14H4zM4 10.5h16M8.5 3.5V7M15.5 3.5V7M8 14.5h3M8 17h6',
   compra: 'M4 9h16l-1.7 10.5H5.7zM8.5 9l2.5-5M15.5 9L13 4M9.5 12.5v4M14.5 12.5v4',
+  nevera: 'M7 3.5h10v17H7zM7 10h10M9.5 6v1.5M9.5 12.5v3',
   ajustes: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
   mas: 'M12 5v14M5 12h14', menos: 'M5 12h14', cerrar: 'M6 6l12 12M18 6L6 18',
   atras: 'M15 5l-7 7 7 7', adelante: 'M9 5l7 7-7 7', buscar: 'M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM16 16l4 4',
